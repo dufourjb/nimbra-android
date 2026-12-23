@@ -46,10 +46,15 @@ fun AppModel.close(composer: Composer) {
     if (_state.value.composer?.id == composer.id) _state.update { it.copy(composer = null) }
     draftSaves.remove(composer.id)?.cancel()
     if (composer.isSending) return
+    closingComposers += composer
     work.launch {
-        if (composer.isDirty && composer.hasContent) saveDraft(composer)
-        // A save still out finishes first, so Drafts lists what it saved.
-        while (composer.isSaving) composeSleep(200)
+        try {
+            if (composer.isDirty && composer.hasContent) saveDraft(composer)
+            // A save still out finishes first, so Drafts lists what it saved.
+            while (composer.isSaving) composeSleep(200)
+        } finally {
+            closingComposers -= composer
+        }
         if (composer.draftId == null) return@launch
         refreshDrafts(composer.from)
     }
@@ -222,6 +227,8 @@ suspend fun AppModel.setFrom(accountId: String, alias: Alias? = null, composer: 
         composerChanged(composer)
         return
     }
+    // Always Bcc is the account's: the old one's addresses go, the new one's come.
+    composer.applyAlwaysBcc(_state.value.alwaysBcc(accountId))
     composer.followReplyHome(old)
     val draft = composer.draftId
     if (draft != null && !composer.isSaving) {
