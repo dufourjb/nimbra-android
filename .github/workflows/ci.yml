@@ -58,3 +58,11 @@ jobs:
       - name: Build and test
         working-directory: android
         run: ./gradlew assembleDebug testDebugUnitTest
+
+      - name: Upload Nimbra APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nimbra-Android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
